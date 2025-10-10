@@ -1,0 +1,1031 @@
+{
+  "datasets": [
+    {
+      "name": "4c51ab2a",
+      "displayName": "gold_cohort_sales_basetable",
+      "queryLines": [
+        "select * from gold_cohort_sales_basetable;"
+      ],
+      "catalog": "fivetran-test-project",
+      "schema": "bigquery_db_econ_sales"
+    },
+    {
+      "name": "f3b7d08a",
+      "displayName": "Stats_per_cohort",
+      "queryLines": [
+        "with temp as (\r\n",
+        "    select\r\n",
+        "        * \r\n",
+        "    from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable\r\n",
+        "    where order_cnt > 4\r\n",
+        ")\r\n",
+        "select\r\n",
+        "    first_order,\r\n",
+        "    count(distinct customer_id) as customers_active,\r\n",
+        "    count(revenue) as order_cnt,\r\n",
+        "    sum(revenue) as revenue_sum,\r\n",
+        "    sum(revenue) / count(revenue) as avg_order_value,\r\n",
+        "    count(revenue) / count(distinct customer_id) as avg_orders_per_customer,\r\n",
+        "    sum(revenue) / count(distinct customer_id) as avg_revenue_per_customer,\r\n",
+        "    count(revenue) / count(distinct customer_id) / max(order_cnt) as order_frequency_in_periods\r\n",
+        "from temp\r\n",
+        "group by first_order\r\n",
+        "order by first_order asc"
+      ],
+      "catalog": "fivetran-test-project",
+      "schema": "bigquery_db_econ_sales"
+    },
+    {
+      "name": "2856964a",
+      "displayName": "Overall stats",
+      "queryLines": [
+        "select\r\n",
+        "    count(distinct customer_id) as customers_cnt,\r\n",
+        "    sum(revenue) as revenue_total,\r\n",
+        "    count(revenue) as orders_cnt,\r\n",
+        "    sum(revenue) / count(revenue) as arpo\r\n",
+        "from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable;"
+      ]
+    },
+    {
+      "name": "c26b735f",
+      "displayName": "Top Flop Customers",
+      "queryLines": [
+        "with prep as (\r\n",
+        "select \r\n",
+        "    customer_id,\r\n",
+        "    round(sum(revenue)) as revenue_sum,\r\n",
+        "    row_number() over(order by sum(revenue) desc) as rank\r\n",
+        "from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable\r\n",
+        "group by customer_id\r\n",
+        ")\r\n",
+        "select \r\n",
+        "    *\r\n",
+        "from prep\r\n",
+        "where (rank <= 5 or rank >= ((select count(*) from prep) - 5))"
+      ],
+      "catalog": "fivetran-test-project",
+      "schema": "bigquery_db_econ_sales"
+    },
+    {
+      "name": "c52132bd",
+      "displayName": "Retention Rate",
+      "queryLines": [
+        "with customer_cnt as (\r\n",
+        "    select \r\n",
+        "        first_order,\r\n",
+        "        count(distinct customer_id) as customer_cnt_cohort\r\n",
+        "    from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable\r\n",
+        "    group by first_order\r\n",
+        ")\r\n",
+        "select \r\n",
+        "    order_cnt as period,\r\n",
+        "    first_order,\r\n",
+        "    count(distinct customer_id) as customer_cnt_period,\r\n",
+        "    round(customer_cnt_period/c.customer_cnt_cohort*100 ,2) as retention_rate_pct\r\n",
+        "from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable as b\r\n",
+        "left join customer_cnt as c using(first_order)\r\n",
+        "group by order_cnt, first_order, customer_cnt_cohort\r\n",
+        "order by first_order DESC, order_cnt"
+      ],
+      "catalog": "fivetran-test-project",
+      "schema": "bigquery_db_econ_sales"
+    },
+    {
+      "name": "ef515ade",
+      "displayName": "ARPO avg rev per order",
+      "queryLines": [
+        "select\r\n",
+        "    order_cnt as period,\r\n",
+        "    round(avg(revenue),0) as arpo,\r\n",
+        "    count(distinct customer_id) as customer_ordering_cnt\r\n",
+        "from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable\r\n",
+        "group by period\r\n",
+        "order by period"
+      ]
+    },
+    {
+      "name": "a9ecc29f",
+      "displayName": "Cumlated Customer Lifetime Value by Cohort and Period",
+      "queryLines": [
+        "with prep as (\r\n",
+        "select \r\n",
+        "    first_order,\r\n",
+        "    order_cnt as period,\r\n",
+        "    sum(revenue) as revenue\r\n",
+        "from `fivetran-test-project`.bigquery_db_econ_sales.gold_cohort_sales_basetable\r\n",
+        "group by first_order, order_cnt\r\n",
+        ")\r\n",
+        "select\r\n",
+        "    first_order,\r\n",
+        "    period,\r\n",
+        "    revenue,\r\n",
+        "    sum(revenue) over(partition by first_order order by period rows between unbounded preceding and current row) as cum_rev\r\n",
+        "from prep\r\n",
+        "group by first_order, period, revenue\r\n",
+        ";"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "945210f3",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "00705867",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Customer Cohort Analysis\n",
+                "\n",
+                "Data from CY 2024"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "5023fd61",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2856964a",
+                  "fields": [
+                    {
+                      "name": "revenue_total",
+                      "expression": "`revenue_total`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "revenue_total"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Total Revenue",
+                "description": "in 1000 Euro"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "b7591346",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2856964a",
+                  "fields": [
+                    {
+                      "name": "customers_cnt",
+                      "expression": "`customers_cnt`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "customers_cnt"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Customers",
+                "description": "Count"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "14357ceb",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2856964a",
+                  "fields": [
+                    {
+                      "name": "orders_cnt",
+                      "expression": "`orders_cnt`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "orders_cnt"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Orders",
+                "description": "Count"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "6bdb7e49",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "2856964a",
+                  "fields": [
+                    {
+                      "name": "arpo",
+                      "expression": "`arpo`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "arpo",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "ARPO",
+                "description": "Avg in Euro"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "4186afca",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f3b7d08a",
+                  "fields": [
+                    {
+                      "name": "avg_orders_per_customer",
+                      "expression": "`avg_orders_per_customer`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg_orders_per_customer",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Avg Orders",
+                "description": "per customer"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c41bc5e1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4c51ab2a",
+                  "fields": [
+                    {
+                      "name": "monthly(order_month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `order_month`)"
+                    },
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "sum(order_cnt)",
+                      "expression": "SUM(`order_cnt`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "combo",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(order_month)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "fields": [
+                      {
+                        "fieldName": "sum(revenue)",
+                        "displayName": "Sum or Revenue"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "axis": {
+                      "hideTitle": true
+                    }
+                  },
+                  "secondary": {
+                    "fields": [
+                      {
+                        "fieldName": "sum(order_cnt)",
+                        "displayName": "Orders Count"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "axis": {
+                      "hideTitle": true
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sales and Orders per Month",
+                "showDescription": true,
+                "description": "Good performance till June, then big drop due to less orders."
+              },
+              "mark": {
+                "layout": "stack",
+                "colors": [
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 1
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 2
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 3
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 4
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 5
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 6
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 7
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 8
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 9
+                  },
+                  {
+                    "themeColorType": "visualizationColors",
+                    "position": 10
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "65105155",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "c26b735f",
+                  "fields": [
+                    {
+                      "name": "revenue_sum",
+                      "expression": "`revenue_sum`"
+                    },
+                    {
+                      "name": "rank",
+                      "expression": "`rank`"
+                    },
+                    {
+                      "name": "customer_id",
+                      "expression": "`customer_id`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "revenue_sum",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Revenue"
+                },
+                "color": {
+                  "fieldName": "rank",
+                  "scale": {
+                    "type": "quantitative",
+                    "reverse": true,
+                    "colorRamp": {
+                      "mode": "custom-diverging",
+                      "colors": {
+                        "start": "#D55779",
+                        "mid": "#FFFF00",
+                        "end": "#077A9D"
+                      }
+                    }
+                  },
+                  "legend": {
+                    "hideTitle": true,
+                    "hide": true
+                  },
+                  "displayName": "Rank"
+                },
+                "label": {
+                  "show": true
+                },
+                "extra": [
+                  {
+                    "fieldName": "customer_id",
+                    "displayName": "Customer ID"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top 5 Bottom 5 Customers by Total Revenue",
+                "showDescription": true,
+                "description": "High dependency on 5 customers which accumulate up to 90% of revenue"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "2951fa09",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "c52132bd",
+                  "fields": [
+                    {
+                      "name": "retention_rate_pct",
+                      "expression": "`retention_rate_pct`"
+                    },
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "first_order",
+                      "expression": "`first_order`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Period"
+                },
+                "y": {
+                  "fieldName": "first_order",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "format": {
+                    "type": "date",
+                    "date": "locale-short-month",
+                    "leadingZeros": false
+                  },
+                  "displayName": "First Order (Cohort)"
+                },
+                "color": {
+                  "fieldName": "retention_rate_pct",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "custom-sequential",
+                      "colors": {
+                        "start": "#D55779",
+                        "end": "#077A9D"
+                      }
+                    }
+                  },
+                  "legend": {
+                    "hide": true
+                  },
+                  "displayName": "Retention Rate"
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Retention rate in %",
+                "showDescription": true,
+                "description": "Pretty good retention rate up to 4 orders, then dropping."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "71c96992",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4c51ab2a",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "monthly(first_order)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `first_order`)"
+                    },
+                    {
+                      "name": "countdistinct(customer_id)",
+                      "expression": "COUNT(DISTINCT `customer_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(first_order)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "countdistinct(customer_id)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "Active Customers"
+                },
+                "extra": [
+                  {
+                    "fieldName": "sum(revenue)",
+                    "displayName": "Total Revenue"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Customers per Cohort",
+                "description": "Per cohort decreasing new customers."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "94724e86",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ef515ade",
+                  "fields": [
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "arpo",
+                      "expression": "`arpo`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "arpo",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  },
+                  "displayName": "ARPO"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Average Revenue per Order (ARPO)",
+                "description": "Most orders around 160 Euro. Fluctuation starting period 9 due to low numbers."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 17,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "a2b99427",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4c51ab2a",
+                  "fields": [
+                    {
+                      "name": "monthly(first_order)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `first_order`)"
+                    },
+                    {
+                      "name": "order_cnt",
+                      "expression": "`order_cnt`"
+                    },
+                    {
+                      "name": "count(customer_id)",
+                      "expression": "COUNT(`customer_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "order_cnt",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "count(customer_id)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "color": {
+                  "fieldName": "monthly(first_order)",
+                  "scale": {
+                    "type": "temporal",
+                    "colorRamp": {
+                      "mode": "scheme",
+                      "scheme": "redyellowblue"
+                    }
+                  },
+                  "legend": {
+                    "hide": false,
+                    "hideTitle": true,
+                    "position": "bottom"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Re-order behaviour",
+                "description": "80% of our customers are ordering four or more times."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 22,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "4a7edf1e",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a9ecc29f",
+                  "fields": [
+                    {
+                      "name": "monthly(first_order)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `first_order`)"
+                    },
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "sum(cum_rev)",
+                      "expression": "SUM(`cum_rev`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "period",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(cum_rev)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "color": {
+                  "fieldName": "monthly(first_order)",
+                  "scale": {
+                    "type": "temporal",
+                    "colorRamp": {
+                      "mode": "scheme",
+                      "scheme": "redyellowblue"
+                    }
+                  },
+                  "legend": {
+                    "hide": false,
+                    "hideTitle": true,
+                    "position": "bottom"
+                  }
+                },
+                "label": {
+                  "show": false
+                }
+              },
+              "frame": {
+                "showDescription": true,
+                "showTitle": true,
+                "title": "CLR by Cohort",
+                "description": "Cumulated Customer Lifetime Revenue in Euro per Period"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "bd0e52db",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f3b7d08a",
+                  "fields": [
+                    {
+                      "name": "avg_revenue_per_customer",
+                      "expression": "`avg_revenue_per_customer`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg_revenue_per_customer",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": "Lifetime Revenue",
+                "description": "per customer in Euro"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "genieSpace": {
+      "isEnabled": false
+    }
+  }
+}
