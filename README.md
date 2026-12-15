@@ -78,7 +78,7 @@ This data then becomes **two gold tables**, which feed the dashboard. The sectio
 
 ### Data quality checks
 
-`Coming soon`: Currently I use jobs which simply connect my PySpark scripts. Next, I want to use Databricks Declarative Pipelines (formerly known as Delta Live Tables). They allow DLT Expectations, a declarative way to ensure high data quality by applying data quality checks.
+Currently I use jobs which simply connect my PySpark scripts. Next, I want to use Databricks Declarative Pipelines (formerly known as Delta Live Tables). They allow DLT Expectations, a declarative way to ensure high data quality by applying data quality checks.
 
 ## The gold layer
 
