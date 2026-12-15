@@ -57,7 +57,7 @@ January has the highest number of new customers.
 
 The cohort size shrinks dramatically. This results in significantly fewer orders and less revenue.
 
-## The ETL pipeline and its automation
+## The ELT pipeline and its automation
 
 The pipeline runs on a daily schedule at 8pm UTC, aligned with the Fivetran job that runs earlier. Multiple PySpark scripts take the data across three layers, 'Bronze', 'Silver' and 'Gold'. Each layer represents a specific quality of data. I transferred the notebooks from development into cleaned, **production-ready scripts**.
 
@@ -67,9 +67,9 @@ The pipeline runs on a daily schedule at 8pm UTC, aligned with the Fivetran job 
 
 The layers adhere to the standard in data transformation.
 
-**Bronze** is merely the raw data. It allows minor changes, such as data format and column names. It also allows keeping the history of the data by appending new rows instead of updating them.
+**Bronze** is merely the raw data. It allows minor changes, such as data format and column names. It also allows keeping the history of the data by appending new rows instead of updating them. This project does not keep history: the bronze script overwrites the table on every run.
 
-The **silver layer** does the heavy lifting: aggregating, feature engineering and combining data from different sources. In our case it only needed minor transformations, such as identifying cohorts and periods and aggregating on the respective levels.
+The **silver layer** does the heavy lifting: aggregating, feature engineering and combining data from different sources. In our case it only needed minor transformations and no aggregation. It adds the order month, each customer's cohort (the month of the first order) and the period (the running number of each customer's orders).
 
 This data then becomes **two gold tables**, which feed the dashboard. The sections below explain both. The last step also sends an email notification about the update job to the subscribers of the dashboard.
 
@@ -78,13 +78,13 @@ This data then becomes **two gold tables**, which feed the dashboard. The sectio
 
 ### Data quality checks
 
-`Coming soon`: Currently I use jobs which simply connect my PySpark scripts. Next, I want to use Databricks Descritive Pipelines (formerly known as Delta Live Tables). They allow DLT Expectations, a descritive way to ensure high data quality by applying data quality checks.
+`Coming soon`: Currently I use jobs which simply connect my PySpark scripts. Next, I want to use Databricks Declarative Pipelines (formerly known as Delta Live Tables). They allow DLT Expectations, a declarative way to ensure high data quality by applying data quality checks.
 
 ## The gold layer
 
 ### Base layer table
 
-The **data model** allows many different analyses and visualizations with different metrics. It is aggregated to the level of cohorts and purchase periods. That leaves enough flexibility for further manipulation at dashboard level.
+The **data model** allows many different analyses and visualizations with different metrics. It holds one row per order, with the customer, order month, revenue, cohort and period. That leaves enough flexibility for further manipulation at dashboard level.
 
 ![cohort gold table](images/cohort_databricks_gold_table_sampledata.png)
 
