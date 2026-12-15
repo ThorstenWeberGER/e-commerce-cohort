@@ -1,3 +1,5 @@
+![E-commerce cohort analysis on Databricks: monthly cohorts show who comes back, with good retention for four periods and then a sharp drop. The banner shows the real retention rate heatmap from the Customer Cohort Analysis dashboard.](docs/hero-banner.png)
+
 # e-commerce-cohort project
 
 Revenue declined in the second half of 2024 because the business acquired too few new customers. The new cohorts were small and produced fewer orders. The cohort analysis shows two more findings:
